@@ -150,10 +150,9 @@ function(.data) {
 
     # check if areas are unique for a specific ID
     n <- .data %>%
-        group_by_(~OBJECTID, ~SAMPLEID, ~DATE) %>%
-        summarise_(n = ~length(unique(AREA))) %>%
-        ungroup() %>%
-        filter_(~n != 1L)
+        group_by(.data$OBJECTID, .data$SAMPLEID, .data$DATE) %>%
+        summarise(n = length(unique(.data$AREA)), .groups = "drop") %>%
+        filter(.data$n != 1L)
     if (nrow(n) != 0L) {
         stop(
             sprintf(
@@ -162,8 +161,8 @@ function(.data) {
                     "These samples have the following OBJECTID/SAMPLEID/DATE:\n%s"
                 ),
                 nrow(n),
-                n %>% 
-                    select_(~OBJECTID, ~SAMPLEID, ~DATE) %>% 
+                n %>%
+                    select("OBJECTID", "SAMPLEID", "DATE") %>% 
                     apply(MARGIN = 1, paste, collapse = "/") %>%
                     paste(collapse = "; ")
             ), 
@@ -236,7 +235,7 @@ function(.data) {
     if (nrow(.data) == 0L) {
         stop("No valid records found", call. = FALSE)
     }
-    .data <- .data %>% distinct_
+    .data <- .data %>% distinct()
 
 	# return result
 	.data
@@ -339,27 +338,27 @@ function(.data) {
 	names(.data) <- tolower(names(.data))
 
 	# select only columns of interest
-	.data <- .data %>% 
-	    select_(.dots = required_vars)
+	.data <- .data %>%
+	    select(all_of(required_vars))
 
 	# keep only status codes:
 	#	10: preferred name 
 	#	20: synonym
 	#	80: non-taxonomic species group (groups and aggregates)
 	# see also www.aquo.nl/faq/faq-twn
-    .data <- .data %>% 
-        filter_(~status %in% c(10L, 20L, 80L))
+    .data <- .data %>%
+        filter(.data$status %in% c(10L, 20L, 80L))
 
-	# remove redundant spaces 
+	# remove redundant spaces
 	# (including leading and trailing spaces)
-    .data <- .data %>% 
-        mutate_if(is.character, funs_(~strip_spaces))
+    .data <- .data %>%
+        mutate(across(where(is.character), strip_spaces))
 
 	# construct TAXON
     .data <- bind_rows(
-        .data %>% filter_(~status == 10) %>% mutate_(TAXON = ~taxonname),
-        .data %>% filter_(~status == 20) %>% mutate_(TAXON = ~prefername),
-        .data %>% filter_(~status == 80) %>% mutate_(TAXON = ~parentname)
+        .data %>% filter(.data$status == 10) %>% mutate(TAXON = .data$taxonname),
+        .data %>% filter(.data$status == 20) %>% mutate(TAXON = .data$prefername),
+        .data %>% filter(.data$status == 80) %>% mutate(TAXON = .data$parentname)
     )
     
     # for status 80 also the taxon level needs to be changed 
@@ -392,10 +391,10 @@ function(.data) {
 	)
 
 	# selection
-    .data <- .data %>% 
-        select_(GROUP = ~taxongroup, LEVEL = ~taxonlevel, 
-                FROM = ~taxonname, TO = ~TAXON) %>%
-        arrange_(~GROUP, ~FROM)
+    .data <- .data %>%
+        select(GROUP = "taxongroup", LEVEL = "taxonlevel",
+                FROM = "taxonname", TO = "TAXON") %>%
+        arrange(.data$GROUP, .data$FROM)
 
     # check if TO can be converted to FROM
     is_inconvertible <- is.na(.data$TO) | is.na(.data$FROM)
@@ -429,12 +428,12 @@ function(.data) {
 	}
     
     # consistency check: "TO" should be part of only one "GROUP"
-    d <- .data %>% 
-        select_(~GROUP, ~TO) %>%
-        distinct_ %>%
-        group_by_(~TO) %>%
-        summarise_(n = ~n()) %>%
-        filter_(~n != 1L)
+    d <- .data %>%
+        select("GROUP", "TO") %>%
+        distinct() %>%
+        group_by(.data$TO) %>%
+        summarise(n = n(), .groups = "drop") %>%
+        filter(.data$n != 1L)
     is_inconsistent <- nrow(d) > 0L
     if (is_inconsistent) {
         stop(
@@ -550,8 +549,8 @@ function(.data) {
 	names(.data) <- tolower(names(.data))
 
 	# select only columns of interest
-	.data <- .data %>% 
-	    select_(.dots = required_vars)
+	.data <- .data %>%
+	    select(all_of(required_vars))
 
 	# create ordered factor of taxon levels
 	.data$level <- factor(
@@ -603,12 +602,12 @@ function(.data) {
 	}
     
     # consistency check: "accepted" should be part of only one "group"
-    d <- .data %>% 
-        select_(~group, ~accepted) %>%
-        distinct_ %>%
-        group_by_(~accepted) %>%
-        summarise_(n = ~n()) %>%
-        filter_(~n != 1L)
+    d <- .data %>%
+        select("group", "accepted") %>%
+        distinct() %>%
+        group_by(.data$accepted) %>%
+        summarise(n = n(), .groups = "drop") %>%
+        filter(.data$n != 1L)
     is_inconsistent <- nrow(d) > 0L
     if (is_inconsistent) {
         stop(
@@ -768,8 +767,8 @@ function(.data, permissable_groups) {
     .data$TAXON <- .data$TAXON %>% strip_sp
 
     # remove redundant spaces
-    .data <- .data %>% 
-        mutate_if(is.character, funs_(~strip_spaces))
+    .data <- .data %>%
+        mutate(across(where(is.character), strip_spaces))
 
     # remove duplicated records
     n <- nrow(.data)
@@ -1020,8 +1019,8 @@ function(.data, indicators = c("S", "H", "AMBI")) {
     .data <- .data[, required_vars]
 
     # remove redundant spaces
-    .data <- .data %>% 
-        mutate_if(is.character, funs_(~strip_spaces))
+    .data <- .data %>%
+        mutate(across(where(is.character), strip_spaces))
 
     # remove duplicated records
     n <- nrow(.data)
@@ -1033,8 +1032,8 @@ function(.data, indicators = c("S", "H", "AMBI")) {
 	}
 
     # harmonize columns to make case-insensitive matching possible
-    .data <- .data %>% 
-        mutate_if(is.character, funs_(~harmonize))
+    .data <- .data %>%
+        mutate(across(where(is.character), harmonize))
 
     # return result
 	.data

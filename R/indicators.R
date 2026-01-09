@@ -444,14 +444,14 @@ function(.data = NULL, taxon, count, group = NULL) {
         d$GROUP <- group
         if (any(is.na(d$GROUP))) {
             d_ambi <- .get_ambi()
-            d <- d %>% 
-                left_join(d_ambi, by = "TAXON") %>% 
-                mutate_(GROUP = ~ ifelse(is.na(GROUP.x), GROUP.y, GROUP.x))
+            d <- d %>%
+                left_join(d_ambi, by = "TAXON") %>%
+                mutate(GROUP = ifelse(is.na(.data$GROUP.x), .data$GROUP.y, .data$GROUP.x))
         }
     }
-    d <- d %>% 
-        select_(~GROUP, ~COUNT) %>% 
-        filter_(~!is.na(GROUP))
+    d <- d %>%
+        select("GROUP", "COUNT") %>%
+        filter(!is.na(.data$GROUP))
     
     # check sensitivity groups
     permissable_groups <- c("I", "II", "III", "IV", "V")
@@ -469,12 +469,12 @@ function(.data = NULL, taxon, count, group = NULL) {
     
     # compute AMBI
     d %>%
-        group_by_(~GROUP) %>%
-        summarise_(n = ~sum(COUNT)) %>%
+        group_by(.data$GROUP) %>%
+        summarise(n = sum(.data$COUNT), .groups = "drop") %>%
         right_join(tibble(GROUP = permissable_groups), by = "GROUP") %>%
-        arrange_(~GROUP) %>%
-        mutate_(n = ~ifelse(is.na(n), 0, n), p = ~n / sum(n)) %>% 
-        summarise_(AMBI = ~1.5 * sum(0:4 * p)) %>% 
+        arrange(.data$GROUP) %>%
+        mutate(n = ifelse(is.na(.data$n), 0, .data$n), p = .data$n / sum(.data$n)) %>%
+        summarise(AMBI = 1.5 * sum(0:4 * .data$p)) %>%
         unlist(use.names = FALSE)
 }
     
@@ -600,13 +600,13 @@ function(.data = NULL, taxon, count, group = NULL) {
         d$GROUP <- group
         if (any(is.na(d$GROUP))) {
             d_iti <- get_iti()
-            d <- d %>% left_join(d_iti, by = "TAXON") %>% 
-                mutate_(GROUP = ~ ifelse(is.na(GROUP.x), GROUP.y, GROUP.x))
+            d <- d %>% left_join(d_iti, by = "TAXON") %>%
+                mutate(GROUP = ifelse(is.na(.data$GROUP.x), .data$GROUP.y, .data$GROUP.x))
         }
     }
-    d <- d %>% 
-        select_(~GROUP, ~COUNT) %>% 
-        filter_(~!is.na(GROUP))
+    d <- d %>%
+        select("GROUP", "COUNT") %>%
+        filter(!is.na(.data$GROUP))
     
     # check sensitivity groups
     permissable_groups <- c("I", "II", "III", "IV")
@@ -624,12 +624,12 @@ function(.data = NULL, taxon, count, group = NULL) {
 
     # compute ITI
     d %>%
-        group_by_(~GROUP) %>%
-        summarise_(n = ~sum(COUNT)) %>%
+        group_by(.data$GROUP) %>%
+        summarise(n = sum(.data$COUNT), .groups = "drop") %>%
         right_join(tibble(GROUP = permissable_groups), by = "GROUP") %>%
-        arrange_(~GROUP) %>%
-        mutate_(n = ~ifelse(is.na(n), 0, n), p = ~n / sum(n)) %>% 
-        summarise_(ITI = ~100 * sum(3:0 * p) / 3) %>% 
+        arrange(.data$GROUP) %>%
+        mutate(n = ifelse(is.na(.data$n), 0, .data$n), p = .data$n / sum(.data$n)) %>%
+        summarise(ITI = 100 * sum(3:0 * .data$p) / 3) %>%
         unlist(use.names = FALSE)
 }
 
